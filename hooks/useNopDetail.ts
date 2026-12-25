@@ -15,16 +15,34 @@ export function useNopDetail(nop: string | null) {
     setIsLoading(true);
     setError(null);
 
-    fetch(`/api/nops/${encodeURIComponent(nop)}/detail`)
+    const apiRoute = `/api/nops/${encodeURIComponent(nop)}/detail`;
+    console.log(`[useNopDetail] 🔍 Requesting detail for NOP: "${nop}" -> ${apiRoute}`);
+
+    fetch(apiRoute)
       .then(async (res) => {
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || 'Data NOP tidak ditemukan');
+        const json = await res.json().catch(() => ({}));
+        if (json?.sismiop_url) {
+          try {
+            const parsed = new URL(json.sismiop_url);
+            console.log(`[useNopDetail] 🌐 Path SISMIOP: ${parsed.pathname}`);
+            console.log(`[useNopDetail] 🌐 Full URL SISMIOP: ${json.sismiop_url}`);
+          } catch {
+            console.log(`[useNopDetail] 🌐 Target SISMIOP: ${json.sismiop_url}`);
+          }
         }
-        return res.json();
+        if (!res.ok) {
+          throw new Error(json.error || 'Data NOP tidak ditemukan');
+        }
+        return json;
       })
-      .then((json) => setData(json))
-      .catch((err) => setError(err.message))
+      .then((json) => {
+        console.log(`[useNopDetail] ✅ Data received:`, json);
+        setData(json);
+      })
+      .catch((err) => {
+        console.error(`[useNopDetail] ❌ Error:`, err.message);
+        setError(err.message);
+      })
       .finally(() => setIsLoading(false));
   }, [nop]);
 

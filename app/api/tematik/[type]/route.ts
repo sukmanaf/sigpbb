@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSismiopUrl } from '@/lib/sismiop';
 import https from 'https';
-
-const SISMIOP_API_URL = process.env.SISMIOP_API_URL || 'https://bapenda.pasuruankota.go.id:5151/sismiop/sig_api';
 
 // Map tematik types to API endpoints
 const tematikEndpoints: Record<string, string> = {
@@ -47,10 +46,11 @@ export async function POST(
         // Use current year if tahun not provided and type requires it
         const yearToUse = tahun || new Date().getFullYear().toString();
 
-        console.log('Fetching tematik:', { type, desaKode, endpoint, kdPropinsi, kdDati2, kdKecamatan, kdKelurahan, yearToUse });
+        const targetUrl = getSismiopUrl(endpoint);
+        console.log('Fetching tematik:', { type, desaKode, targetUrl, kdPropinsi, kdDati2, kdKecamatan, kdKelurahan, yearToUse });
 
         const data = await makeHttpsRequest(
-            `${SISMIOP_API_URL}/${endpoint}`,
+            targetUrl,
             {
                 kdPropinsi,
                 kdDati2,
@@ -127,7 +127,9 @@ function makeHttpsRequest(url: string, params: RequestParams): Promise<any> {
                     const json = JSON.parse(data);
                     resolve(json);
                 } catch (e) {
-                    reject(new Error('Invalid JSON response'));
+                    const preview = data.slice(0, 300).replace(/\s+/g, ' ').trim();
+                    console.error(`[SISMIOP Tematik] Invalid JSON from ${url} (HTTP ${res.statusCode}):`, preview);
+                    reject(new Error(`Invalid JSON response (HTTP ${res.statusCode} dari ${url}): ${preview || '<empty>'}`));
                 }
             });
         });

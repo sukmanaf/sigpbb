@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getNopDetail } from '@/lib/queries';
+import { getSismiopUrl } from '@/lib/sismiop';
 import https from 'https';
 
 export const dynamic = 'force-dynamic';
-
-const SISMIOP_API_URL = process.env.SISMIOP_API_URL || 'https://bapenda.pasuruankota.go.id:5151/sismiop/sig_api';
 
 export async function GET(
   request: NextRequest,
@@ -20,10 +19,23 @@ export async function GET(
     
     // 2. Fetch SISMIOP API
     let pbbData = null;
+    const formattedNop = formatNop(id);
+    const targetUrl = getSismiopUrl('GetsPublicData/InformasiOp');
+    
+    let pathDisplay = targetUrl;
     try {
-        const formattedNop = formatNop(id);
+      pathDisplay = new URL(targetUrl).pathname;
+    } catch {}
+
+    console.log(`\n[GET DETAIL NOP] ---------------------------------------------`);
+    console.log(`[GET DETAIL NOP] NOP: ${id} (Formatted: ${formattedNop})`);
+    console.log(`[GET DETAIL NOP] Path: ${pathDisplay}`);
+    console.log(`[GET DETAIL NOP] Full URL: ${targetUrl}`);
+    console.log(`--------------------------------------------------------------`);
+
+    try {
         const apiResponse = await makeHttpsRequest(
-            `${SISMIOP_API_URL}/GetsPublicData/InformasiOp`,
+            targetUrl,
             formattedNop
         );
         // Bapenda API returns the actual payload nested in data.data or data
@@ -36,17 +48,21 @@ export async function GET(
         } else if (apiResponse && apiResponse.data) {
             pbbData = apiResponse.data;
         }
-    } catch (e) {
-        console.error('Failed fetching SISMIOP:', e);
+    } catch (e: any) {
+        console.error(`[GET DETAIL NOP] Failed fetching SISMIOP from ${targetUrl}:`, e?.message || e);
     }
 
     if (!detail && !pbbData) {
-      return NextResponse.json({ error: 'NOP not found' }, { status: 404 });
+      return NextResponse.json({ 
+        error: 'NOP not found',
+        sismiop_url: targetUrl 
+      }, { status: 404 });
     }
 
     return NextResponse.json({
         ...(detail || {}),
-        pbb: pbbData
+        pbb: pbbData,
+        sismiop_url: targetUrl
     });
   } catch (error) {
     console.error('Error:', error);
@@ -57,6 +73,7 @@ export async function GET(
 // Make HTTPS request with SSL verification disabled
 function makeHttpsRequest(url: string, nop: string): Promise<any> {
     return new Promise((resolve, reject) => {
+        console.log(`[SISMIOP Request] POST ${url} | Payload NOP: "${nop}"`);
         const urlObj = new URL(url);
         const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
         const body = `--${boundary}\r\nContent-Disposition: form-data; name="NOP"\r\n\r\n${nop}\r\n--${boundary}--\r\n`;
@@ -78,19 +95,25 @@ function makeHttpsRequest(url: string, nop: string): Promise<any> {
             let data = '';
             res.on('data', (chunk) => data += chunk);
             res.on('end', () => {
+                console.log(`[SISMIOP Response] Status ${res.statusCode} from ${url}`);
                 try {
                     resolve(JSON.parse(data));
                 } catch (e) {
+                    console.warn(`[SISMIOP Response] Non-JSON data returned from ${url}:`, data.substring(0, 150));
                     reject(new Error('Invalid JSON response'));
                 }
             });
         });
 
         req.on('timeout', () => {
+            console.error(`[SISMIOP Request] Timeout after 8s connecting to ${url}`);
             req.destroy(new Error('SISMIOP request timeout'));
         });
 
-        req.on('error', reject);
+        req.on('error', (err) => {
+            console.error(`[SISMIOP Request] Connection error to ${url}:`, err.message);
+            reject(err);
+        });
         req.write(body);
         req.end();
     });

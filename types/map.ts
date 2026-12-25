@@ -25,6 +25,7 @@ export interface NopDetail {
   longitude?: number;
   bangunan?: BuildingInfo[];
   pbb?: any;
+  sismiop_url?: string;
 }
 
 export interface BuildingInfo {

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
+import { getSismiopUrl } from '@/lib/sismiop';
 import https from 'https';
-
-const SISMIOP_API_URL = process.env.SISMIOP_API_URL || 'https://bapenda.pasuruankota.go.id:5151/sismiop/sig_api';
 
 function searchSismiopOp(type: string, value: string): Promise<any> {
   return new Promise((resolve, reject) => {
-    const urlObj = new URL(`${SISMIOP_API_URL}/GetsPublicData/pencarianOp`);
+    const targetUrl = getSismiopUrl('GetsPublicData/pencarianOp');
+    const urlObj = new URL(targetUrl);
     const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
     const body = `--${boundary}\r\nContent-Disposition: form-data; name="${type}"\r\n\r\n${value}\r\n--${boundary}--\r\n`;
 

@@ -1,0 +1,60 @@
+name: Build & Deploy SIGPBB (Self-Hosted)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-sigpbb
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy SIGPBB to Local Server
+    runs-on: [self-hosted, sigpbb]
+    env:
+      DEPLOY_PATH: /home/pro/apps/sigpbb
+      SERVICE_NAME: sigpbb
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Load production env for Next.js build (NEXT_PUBLIC_*)
+        run: |
+          if [ -f "${DEPLOY_PATH}/.env.local" ]; then
+            cp "${DEPLOY_PATH}/.env.local" .env.local
+            echo "Loaded ${DEPLOY_PATH}/.env.local for build."
+          else
+            echo "Warning: ${DEPLOY_PATH}/.env.local belum ada; menggunakan default env."
+          fi
+
+      - name: Install dependencies & Build Next.js standalone
+        run: |
+          npm ci
+          npm run build
+
+      - name: Sync standalone build to server app directory
+        run: |
+          mkdir -p "${DEPLOY_PATH}"
+          if [ -f ".next/standalone/my-app/server.js" ]; then
+            STANDALONE_DIR=".next/standalone/my-app"
+          else
+            STANDALONE_DIR=".next/standalone"
+          fi
+          rsync -a --delete \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            "${STANDALONE_DIR}/" "${DEPLOY_PATH}/"
+          rm -f .env.local
+
+      - name: Restart systemd service
+        run: |
+          if systemctl list-unit-files | grep -q "^${SERVICE_NAME}.service"; then
+            sudo -n /usr/bin/systemctl restart "${SERVICE_NAME}"
+            sudo -n /usr/bin/systemctl is-active --quiet "${SERVICE_NAME}"
+            echo "Service ${SERVICE_NAME} restarted and active."
+          else
+            echo "Service ${SERVICE_NAME}.service belum terdaftar di systemd; lewati restart."
+          fi

@@ -53,15 +53,15 @@ if (copiedEnv === 0) {
   console.warn('⚠️  Tidak ada file .env / .env.local yang ditemukan.');
 }
 
-// 4. Generate start.js helper with default custom port 6464
-const startScriptContent = `// Auto-generated production launcher with default port 6464
-process.env.PORT = process.env.PORT || '6464';
-process.env.HOSTNAME = process.env.HOSTNAME || '0.0.0.0';
+// 4. Generate start.js helper with default custom port 3000 and bind 0.0.0.0
+const startScriptContent = `// Auto-generated production launcher with default port 3000
+process.env.PORT = process.env.PORT || '3000';
+process.env.HOSTNAME = '0.0.0.0';
 console.log('🚀 Server berjalan di http://' + process.env.HOSTNAME + ':' + process.env.PORT);
 require('./server.js');
 `;
 fs.writeFileSync(path.join(targetDir, 'start.js'), startScriptContent);
-console.log('✅ [4/4] Dibuat launcher otomatis: start.js (Default Port: 6464)');
+console.log('✅ [4/4] Dibuat launcher otomatis: start.js (Default Port: 3000, Host: 0.0.0.0)');
 
 // 5. Update package.json di standalone (jika ada) agar npm start langsung pakai start.js
 const standalonePkgPath = path.join(targetDir, 'package.json');
